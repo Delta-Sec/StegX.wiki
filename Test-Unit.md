@@ -30,7 +30,8 @@ The StegX testing suite is designed to ensure the reliability, security, and per
 ```
 tests/
 ├── __init__.py
-├── conftest.py                   
+├── conftest.py 
+├── requirements.txt                   
 ├── resources/                     
 │   ├── images/                    
 │   │   ├── valid/                
@@ -99,39 +100,32 @@ pytest tests/
 ### Running Specific Test Categories
 
 ```bash
-# Run only unit tests
 pytest tests/unit/
 
-# Run only integration tests
 pytest tests/integration/
 
-# Run only system tests
 pytest tests/system/
 
-# Run only performance tests
 pytest tests/performance/
 
-# Run only security tests
 pytest tests/security/
 ```
 
 ### Running Specific Test Files
 
 ```bash
-# Run tests for the steganography module
+
 pytest tests/unit/test_steganography.py
 
-# Run CLI tests
 pytest tests/system/test_cli.py
 ```
 
 ### Running Tests with Coverage
 
 ```bash
-# Run tests with coverage report
+
 pytest --cov=stegx_core tests/
 
-# Generate HTML coverage report
 pytest --cov=stegx_core --cov-report=html tests/
 ```
 
