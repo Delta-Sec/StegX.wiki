@@ -1,5 +1,3 @@
-# StegX Test Case Explanations
-
 This document explains the purpose and importance of each test case in the StegX testing suite, organized by test category.
 
 ## 1. Unit Tests
