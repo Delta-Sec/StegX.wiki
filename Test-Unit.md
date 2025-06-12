@@ -30,32 +30,29 @@ The StegX testing suite is designed to ensure the reliability, security, and per
 ```
 tests/
 ├── __init__.py
-├── conftest.py                    # Shared pytest fixtures and configuration
-├── resources/                     # Test resources
-│   ├── images/                    # Test images
-│   │   ├── valid/                 # Valid test images
-│   │   └── invalid/               # Invalid/corrupted test images
-│   └── files/                     # Test files to hide
-├── unit/                          # Unit tests
+├── conftest.py                   
+├── resources/                     
+│   ├── images/                    
+│   │   ├── valid/                
+│   │   └── invalid/               
+│   └── files/                    
+├── unit/                        
 │   ├── __init__.py
-│   ├── test_steganography.py      # Tests for steganography.py
-│   ├── test_crypto.py             # Tests for crypto.py
-│   └── test_utils.py              # Tests for utils.py
-├── integration/                   # Integration tests
+│   ├── test_steganography.py      
+│   ├── test_crypto.py           
+│   └── test_utils.py            
+├── integration/               
 │   ├── __init__.py
-│   └── test_encode_flow.py        # Tests for encode/decode flows
-├── system/                        # System tests
+│   └── test_encode_flow.py     
+├── system/                       
 │   ├── __init__.py
-│   └── test_cli.py                # Tests for CLI interface
-├── performance/                   # Performance tests
+│   └── test_cli.py               
+├── performance/                  
 │   ├── __init__.py
-│   └── test_performance.py        # Performance benchmarks
-├── security/                      # Security tests
-│   ├── __init__.py
-│   └── test_security.py           # Security and vulnerability tests
-├── test_case_explanations.md      # Detailed explanations of test cases
-├── coverage_and_kali_considerations.md  # Coverage tips and Kali Linux notes
-└── README.md                      # This file
+│   └── test_performance.py       
+└── security/                      
+    ├── __init__.py
+    └── test_security.py                      
 ```
 
 ## Setup and Installation
