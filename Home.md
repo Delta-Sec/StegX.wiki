@@ -1,8 +1,11 @@
 #  StegX Security and Steganalysis Evaluation Report
 
 **Project:** StegX - Secure LSB Steganography Tool with AES-256-GCM Encryption
+
 **Author:** Ayham Asfoor (Delta-Sec)
+
 **Version:** 1.1
+
 **Date:** June 12, 2025
 
 ---
