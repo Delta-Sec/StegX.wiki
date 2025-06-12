@@ -139,7 +139,7 @@ Unit tests verify the correctness of individual functions and classes in isolati
 - Error handling
 - Edge cases
 
-See [test_case_explanations.md](test_case_explanations.md) for detailed explanations of each unit test.
+See [Test Case Explanations](https://github.com/Delta-Sec/StegX/wiki/StegX-Test-Case-Explanations) for detailed explanations of each unit test.
 
 ### Integration Tests
 
