@@ -70,7 +70,7 @@ tests/
 
 1. Clone the StegX repository:
    ```bash
-   git clone https://github.com/yourusername/StegX.git
+   git clone https://github.com/Delta-Sec/StegX.git
    cd StegX
    ```
 
@@ -254,7 +254,7 @@ See [coverage_and_kali_considerations.md](coverage_and_kali_considerations.md) f
 If you encounter issues not covered here:
 1. Check the StegX documentation
 2. Open an issue on the GitHub repository
-3. Contact the maintainers
+3. Contact to us
 
 ## Contributing
 
