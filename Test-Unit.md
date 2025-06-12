@@ -1,6 +1,6 @@
 # StegX Testing Suite
 
-This README provides comprehensive documentation for the StegX testing suite, including setup instructions, test categories, and guidelines for running and extending tests.
+This document provides comprehensive documentation for the StegX testing suite, including setup instructions, test categories, and guidelines for running and extending tests.
 
 ## Table of Contents
 
