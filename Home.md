@@ -165,10 +165,10 @@ def attempt_decryption(encrypted_data, salt, iv, tag, password):
     except Exception as e:
         return f"Decryption failed: {e}"
 
-dummy_encrypted_data = b'\x00' * 16  # Placeholder for actual encrypted data
-dummy_salt = b'\x00' * 16          # Placeholder for actual salt
-dummy_iv = b'\x00' * 12            # Placeholder for actual IV
-dummy_tag = b'\x00' * 16           # Placeholder for actual authentication tag
+dummy_encrypted_data = b'\x00' * 16
+dummy_salt = b'\x00' * 16
+dummy_iv = b'\x00' * 12
+dummy_tag = b'\x00' * 16
 
 common_passwords = ["password", "123456", "qwerty", "admin", "secret"]
 
