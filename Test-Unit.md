@@ -222,7 +222,7 @@ StegX is designed for use in Kali Linux environments, which introduces specific 
 - **Privilege Handling**: Tests must verify behavior with different privilege levels
 - **Forensic Artifacts**: Tests should verify minimal forensic footprint
 
-See [coverage_and_kali_considerations.md](coverage_and_kali_considerations.md) for detailed guidance.
+See [coverage_and_kali_considerations.md](https://github.com/Delta-Sec/StegX/wiki/Coverage-And-Kali-Considerations) for detailed guidance.
 
 ## Troubleshooting
 
