@@ -1,4 +1,4 @@
-# Coverage Improvement Tips and Kali Linux Considerations
+# Coverage Improvement Tips and Debian Considerations
 
 This document provides guidance on improving test coverage for StegX and addresses specific considerations for testing in a Kali Linux environment.
 
