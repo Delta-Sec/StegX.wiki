@@ -58,3 +58,9 @@ If you use StegX in a research paper, please cite the repository and this docume
   version      = {2.0}
 }
 ```
+
+---
+
+## 🏅 Academic Recognition
+
+StegX is referenced as a primary source in the [Grokipedia encyclopedia article on *Steganography in Python*](https://grokipedia.com/page/Steganography_in_Python), alongside 82 peer-reviewed academic citations from IEEE, ACM, Nature, USENIX, and NIH.
