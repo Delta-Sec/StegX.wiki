@@ -62,7 +62,9 @@ A single steganographic image represents a single point of compromise. If an adv
 ### 2.2 Galois Field Arithmetic: GF(2⁸)
 
 StegX operates over the finite field $GF(2^8)$ using the irreducible polynomial:
-$$P(x) = x^8 + x^4 + x^3 + x^2 + 1 \quad (\texttt{0x11D})$$
+$$P(x) = x^8 + x^4 + x^3 + x^2 + 1$$
+
+This corresponds to the hex constant `0x11D` used in the source code.
 
 All arithmetic (addition, multiplication, division) is performed in this field using precomputed logarithm and exponential lookup tables. This is implemented in `shamir.py`:
 
@@ -117,11 +119,11 @@ StegX binds steganographic payloads to a physical YubiKey token using the HMAC-S
 **Encoding flow** (implemented in `yubikey.py`):
 
 1. Generate a 16-byte random nonce $N$ via `os.urandom(16)`.
-2. Compute the challenge: $C = \text{SHA-256}(\texttt{"stegx/v3/yk-challenge\textbackslash x00"} \| N \| F)$ where $F$ is the cover image fingerprint.
+2. Compute the challenge: $C = \text{SHA-256}(\text{"stegx/v3/yk-challenge"} \| N \| F)$ where $F$ is the cover image fingerprint.
 3. Send $C$ to the YubiKey hardware over USB/NFC.
 4. The YubiKey computes $R = \text{HMAC-SHA1}(K_y, C)$ using its hardware-burned secret $K_y$. This produces a 20-byte response.
 5. The response $R$ is mixed with the user's password $P$ via the multi-factor framing protocol:
-   $$\text{mixed} = \text{frame}(\texttt{PWD0}, P) \| \text{frame}(\texttt{KFL0}, \texttt{""}) \| \text{frame}(\texttt{YKR0}, R)$$
+   `mixed = frame(PWD0, P) || frame(KFL0, "") || frame(YKR0, R)`
 6. The mixed material is fed into Argon2id to produce the master key.
 
 ### 3.2 Security Properties

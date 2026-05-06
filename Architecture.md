@@ -235,7 +235,7 @@ When panic/decoy mode is active, the cover image's pixel positions are determini
 From `decoy.py → split_regions()`:
 
 1. Compute the cover image fingerprint: $F = \text{SHA-256}(\text{pixel data})$
-2. Derive a deterministic seed: $S = \text{SHA-256}(\texttt{"stegx/v2/decoy-split\textbackslash x00"} \| F)$
+2. Derive a deterministic seed: $S = \text{SHA-256}(\text{"stegx/v2/decoy-split"} \| F)$
 3. Initialize a PRNG with $S_{[0:16]}$ and perform a Fisher-Yates shuffle on all position indices.
 4. The first half of the shuffled indices → **decoy region** (sacrificial payload).
 5. The second half → **real region** (actual secret).

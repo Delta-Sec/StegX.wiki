@@ -102,7 +102,7 @@ From `kdf.py`, the following `info` labels are used:
 
 HKDF-Expand is a PRF (Pseudorandom Function) under the assumption that HMAC-SHA256 is a PRF. For two distinct `info` labels $I_1 \neq I_2$:
 
-$$\Pr[K_1 = K_2] = \Pr[\text{HMAC}(MK, I_1 \| \texttt{0x01}) = \text{HMAC}(MK, I_2 \| \texttt{0x01})] \leq 2^{-256}$$
+$$\Pr[K_1 = K_2] = \Pr[\text{HMAC}(MK, I_1 \| 0x01) = \text{HMAC}(MK, I_2 \| 0x01)] \leq 2^{-256}$$
 
 This guarantees cryptographic independence: compromising $K_{\text{aes}}$ reveals nothing about $K_{\text{seed}}$ or $K_{\text{sentinel}}$.
 
