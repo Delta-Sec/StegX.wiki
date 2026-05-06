@@ -16,9 +16,9 @@ mixed = frame(PWD0, password_bytes)
 
 Each frame is: `[4-byte tag][4-byte big-endian length][data]`. The maximum factor size is 16 MiB (`_MAX_FACTOR_LEN = 16 * 1024 * 1024`).
 
-If a v3 header salt is present, the mixed material undergoes an additional HMAC-SHA256 extraction step before entering Argon2id:
+The mixed material undergoes an additional HMAC-SHA256 extraction before entering Argon2id:
 
-$$\text{mixed}' = \text{HMAC-SHA256}(\text{header\_salt}, \text{mixed})$$
+`mixed' = HMAC-SHA256(header_salt, mixed)`
 
 This pre-extraction ensures that even if two different images share the same password, their derived master keys are completely unrelated (due to different header salts).
 

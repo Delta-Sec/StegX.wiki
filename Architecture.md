@@ -90,7 +90,7 @@ In `MODE_FAST`, only `zstd` is attempted (or `zlib` in FIPS mode).
 
 To prevent malicious payloads from triggering excessive memory allocation, decompressed output is hard-capped at:
 
-$$\text{MAX\_DECOMPRESS\_SIZE} = 256 \text{ MiB}$$
+`MAX_DECOMPRESS_SIZE = 256 MiB`
 
 Any decompression exceeding this limit raises a `DecompressionBombError`.
 
