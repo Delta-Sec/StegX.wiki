@@ -67,7 +67,6 @@ $$P(x) = x^8 + x^4 + x^3 + x^2 + 1 \quad (\texttt{0x11D})$$
 All arithmetic (addition, multiplication, division) is performed in this field using precomputed logarithm and exponential lookup tables. This is implemented in `shamir.py`:
 
 ```python
-# Precomputed GF(2^8) tables
 _LOG = [0] * 256
 _EXP = [0] * 512
 _a = 1
@@ -167,7 +166,6 @@ The destruction in `panic.py → _overwrite_lsbs_randomly()` uses `os.urandom()`
 bits = os.urandom((len(positions) + 7) // 8)
 for idx, pos in enumerate(positions):
     bit = (bits[idx // 8] >> (idx & 7)) & 1
-    # Replace LSB with random bit
 ```
 
 This is superior to zeroing because:

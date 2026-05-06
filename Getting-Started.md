@@ -11,10 +11,10 @@ This guide walks you through installing StegX, understanding image capacity, and
 Requires **Python ≥ 3.8** and `pip`.
 
 ```bash
-# Core install (AES-GCM + Argon2id + LSB engine)
 pip install stegx-cli
-
-# Full install (adds Brotli, Zstandard compression and zxcvbn password-strength gate)
+```
+To include compression codecs (Brotli, Zstandard) and password-strength checking (zxcvbn):
+```bash
 pip install stegx-cli[compression,strength]
 ```
 
@@ -39,8 +39,8 @@ sudo snap install stegx
 ```bash
 git clone https://github.com/Delta-Sec/StegX.git
 cd StegX
-pip install -e '.[all]'         # editable install with all extras
-pip install -r requirements/dev.txt  # pytest, mypy, ruff, etc.
+pip install -e '.[all]'
+pip install -r requirements/dev.txt
 ```
 
 ---
@@ -82,32 +82,41 @@ You will be prompted to enter a strong password interactively. StegX will:
 4. Generate a Non-Linear PRNG pixel sequence and embed into textured regions.
 
 ### 3.2 Supplying Passwords Non-Interactively
-For scripts and CI/CD pipelines:
+For scripts and CI/CD pipelines, pass the password via stdin:
 ```bash
-# Via stdin pipe
 echo "MyStrongPassword" | stegx encode -i cover.png -f secret.txt -o out.png --password-stdin
-
-# Via a password file (the file itself should be chmod 600)
+```
+Or via a password file (ensure the file is `chmod 600`):
+```bash
 stegx encode -i cover.png -f secret.txt -o out.png --password-file /path/to/pw.txt
 ```
 
 > **Security Note:** Never pass passwords as plain CLI arguments (e.g., `--password "xyz"`). They will be logged in your shell history (`~/.bash_history`) and visible in `ps aux` output.
 
 ### 3.3 Enabling Advanced Modes
+
+**Extreme Mode** — F5 Matrix Embedding for minimal modification:
 ```bash
-# Extreme Mode (F5 Matrix Embedding for minimal modification)
 stegx encode -i cover.png -f secret.txt -o out.png --extreme
+```
 
-# Dual-Cipher (AES-256-GCM layered with ChaCha20-Poly1305)
+**Dual-Cipher** — AES-256-GCM layered with ChaCha20-Poly1305:
+```bash
 stegx encode -i cover.png -f secret.txt -o out.png --dual-cipher
+```
 
-# Adaptive cost map selection (Laplacian is default; HILL is more advanced)
+**HILL Cost Map** — more advanced pixel selection than Laplacian:
+```bash
 stegx encode -i cover.png -f secret.txt -o out.png --cost-mode hill
+```
 
-# YubiKey hardware 2FA binding
+**YubiKey Hardware 2FA:**
+```bash
 stegx encode -i cover.png -f secret.txt -o out.png --yubikey
+```
 
-# Keyfile factor (2FA via file)
+**Keyfile Factor (2FA via file):**
+```bash
 stegx encode -i cover.png -f secret.txt -o out.png --keyfile /path/to/keyfile.bin
 ```
 
@@ -129,11 +138,14 @@ StegX will prompt for the password and then:
 If you omit `-o`, StegX will automatically restore the original filename that was stored inside the encrypted container.
 
 ### Decoding with Additional Factors
-```bash
-# If the image was encoded with a keyfile
-stegx decode -i stego.png --keyfile /path/to/keyfile.bin
 
-# If the image was encoded with YubiKey (the same physical key must be present)
+If the image was encoded with a keyfile:
+```bash
+stegx decode -i stego.png --keyfile /path/to/keyfile.bin
+```
+
+If the image was encoded with YubiKey (the same physical key must be present):
+```bash
 stegx decode -i stego.png --yubikey
 ```
 
@@ -143,14 +155,16 @@ stegx decode -i stego.png --yubikey
 
 Distribute a secret across multiple images. See [Advanced Features](Advanced-Features) for the mathematical foundation.
 
+Split across 5 images, require any 3 to reconstruct:
 ```bash
-# Split across 5 images, require any 3 to reconstruct
 stegx split -f secret.txt \
     -i c1.png c2.png c3.png c4.png c5.png \
     -o s1.png s2.png s3.png s4.png s5.png \
     --quorum 3
+```
 
-# Merge using any 3 of the 5 shares
+Merge using any 3 of the 5 shares:
+```bash
 stegx merge -i s1.png s3.png s5.png -o recovered.txt
 ```
 
