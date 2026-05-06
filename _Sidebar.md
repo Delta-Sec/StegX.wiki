@@ -1,8 +1,13 @@
-### 📖 StegX Wiki
+### 📖 StegX v2.0 Wiki
 
+**User Guide**
 - [Home](Home)
 - [Getting Started](Getting-Started)
+
+**Technical Reference**
 - [Advanced Features](Advanced-Features)
-- [Security and Cryptography](Security-and-Cryptography)
+- [Security & Cryptography](Security-and-Cryptography)
 - [Architecture & Container](Architecture)
-- [Test Cases & Validation](Test-Cases-and-Validation)
+
+**Validation**
+- [Test Cases & Statistics](Test-Cases-and-Validation)

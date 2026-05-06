@@ -1,60 +1,60 @@
 # 🛡️ Welcome to the StegX v2.0 Wiki
 
-**StegX** is an enterprise-grade, cryptographically authenticated, and statistically invisible data concealment framework. It represents a paradigm shift in modern digital steganography, moving far beyond legacy algorithms like `steghide` by integrating advanced cryptographic primitives and pioneering steganographic techniques.
+**StegX** is an enterprise-grade, cryptographically authenticated, and statistically invisible data concealment framework for lossless image formats. It is the first open-source steganography tool to combine all of the following in a single pipeline:
 
-This wiki is the central hub for learning how to use StegX, understanding its internal architecture, and validating its security claims.
+- **Argon2id** memory-hard key derivation (winner of the Password Hashing Competition)
+- **Dual-Cipher AEAD** encryption (AES-256-GCM + ChaCha20-Poly1305)
+- **Non-Linear LSB** embedding driven by a cryptographic PRNG
+- **Adaptive Laplacian/HILL Cost Maps** for steganalysis-resistant pixel selection
+- **F5-inspired Matrix Embedding** (Hamming codes) for minimal modification density
+- **Shamir Secret Sharing** over GF(2⁸) for threshold-based multi-image distribution
+- **Hardware 2FA** via YubiKey HMAC-SHA1 Challenge-Response
+- **FIPS 140 compliance mode** restricting the pipeline to PBKDF2 + AES-GCM + zlib
+- **Panic Mode** with cryptographic LSB destruction and optional decoy payloads
+- **Secure Memory** with OS-level page locking (`mlock`/`VirtualLock`) and deterministic zeroization
+
+This wiki serves as both a **user guide** and an **academic reference**. Every cryptographic claim is substantiated with mathematical definitions, and every architectural decision is traceable to the source code.
 
 ---
 
 ## 📖 Table of Contents
 
-1. **[Getting Started](Getting-Started)**
-   * Basic installation and setup.
-   * Your first `encode` and `decode` operations.
-   * Checking cover capacity using the `info` command.
-
-2. **[Advanced Features](Advanced-Features)**
-   * **Shamir Secret Sharing**: Distribute payloads across a quorum of images.
-   * **Extreme Mode**: Utilize F5 Matrix Embedding for ultimate statistical invisibility.
-   * **Hardware 2FA**: Bind payloads to YubiKey challenge-response tokens.
-   * **Panic Mode**: Instantly wipe hidden payloads during emergencies.
-
-3. **[Security and Cryptography](Security-and-Cryptography)**
-   * Details on `Argon2id` key derivation, cryptographic delays, and brute-force resistance.
-   * The Dual-Cipher encryption strategy (`AES-256-GCM` + `ChaCha20-Poly1305`).
-   * How StegX achieves statistical invisibility against tools like `stegseek` and `zsteg`.
-
-4. **[Architecture & Payload Container](Architecture)**
-   * How multiplexed compression (zstd/brotli) prepares data.
-   * The binary container structure (Headers, Padding, HMACs).
-   * Laplacian Edge-Detection filtering.
-
-5. **[Test Cases and Validation](Test-Cases-and-Validation)**
-   * How to run the internal pytest suite.
-   * Statistical benchmarks: Chi-Square, Entropy, and Structural Similarity Index (SSIM).
+| # | Page | Scope |
+|---|------|-------|
+| 1 | [Getting Started](Getting-Started) | Installation (PyPI, AUR, Docker, Snap), first encode/decode, capacity checking |
+| 2 | [Advanced Features](Advanced-Features) | Matrix Embedding theory, Shamir SSS polynomials, YubiKey 2FA protocol, Panic/Decoy mode, FIPS 140 |
+| 3 | [Security and Cryptography](Security-and-Cryptography) | Argon2id TMTO analysis, HKDF sub-key independence, AEAD dual-cipher, PRNG shuffling geometry, Secure Memory |
+| 4 | [Architecture & Payload Container](Architecture) | Multiplexed compression, Laplacian/HILL cost maps, v2/v3 binary header format, Decoy Region Splitting |
+| 5 | [Test Cases and Validation](Test-Cases-and-Validation) | Chi-Square, Shannon Entropy, SSIM, AEAD forgery, payload recovery, brute-force timing |
 
 ---
 
 ## 🚀 Quick Installation
 
-StegX 2.0 can be installed via your preferred package manager. For detailed instructions, see the [Getting Started](Getting-Started) page.
+StegX 2.0 is distributed across four package ecosystems:
 
-**PyPI (Python 3.8+)**
-```bash
-pip install stegx-cli[compression,strength]
-```
+| Platform | Command |
+|----------|---------|
+| **PyPI** (Python 3.8+) | `pip install stegx-cli[compression,strength]` |
+| **Arch Linux (AUR)** | `yay -S stegx` |
+| **Docker Hub** | `docker pull ayhamasfoor/stegx:latest` |
+| **Snap Store** | `sudo snap install stegx` |
 
-**Arch Linux (AUR)**
-```bash
-yay -S stegx
-```
+For detailed instructions, see the [Getting Started](Getting-Started) page.
 
-**Docker**
-```bash
-docker pull ayhamasfoor/stegx:latest
-```
+---
 
-**Snap**
-```bash
-sudo snap install stegx
+## 📚 Citing StegX in Academic Work
+
+If you use StegX in a research paper, please cite the repository and this documentation:
+
+```bibtex
+@software{stegx2026,
+  author       = {Delta-Sec},
+  title        = {{StegX}: Authenticated Non-Linear {LSB} Steganography
+                   with {Argon2id}, {AEAD}, and {Shamir} Quorum},
+  year         = {2026},
+  url          = {https://github.com/Delta-Sec/StegX},
+  version      = {2.0}
+}
 ```

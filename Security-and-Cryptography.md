@@ -1,68 +1,216 @@
-# 🔐 Security and Cryptography: Academic Architecture
+# 🔐 Security and Cryptography: Full Pipeline Analysis
 
-StegX v2.0 represents a modern paradigm in secure steganography, engineered to withstand aggressive forensic steganalysis, hardware-accelerated brute-force attacks, and side-channel vulnerabilities. This page details the academic and mathematical rigor behind the StegX cryptographic pipeline.
-
----
-
-## 1. Key Derivation: The Argon2id TMTO Bound
-
-Legacy steganography tools (e.g., Steghide) historically relied on weak, unsalted hashing algorithms (MD5, SHA1) or poorly calibrated iterations (PBKDF2). This allowed attackers to utilize modern ASICs and GPUs to calculate billions of hashes per second.
-
-StegX utilizes **Argon2id**, the winner of the Password Hashing Competition (PHC). Argon2id provides unparalleled resistance against GPU and ASIC cracking via a massive Time-Memory Trade-Off (TMTO) bound.
-
-### Cryptographic Parameters
-StegX enforces the following minimum baseline parameters for key derivation:
-- **Time Cost ($t$):** 3 iterations
-- **Memory Cost ($m$):** 65,536 KiB (64 MB)
-- **Parallelism ($p$):** 4 threads
-
-### The Latency Mathematical Advantage
-By enforcing a strict memory footprint ($m = 64$ MB) per password guess, we exhaust the VRAM of modern attacking GPUs. For example, an NVIDIA RTX 4090 with 24 GB of VRAM can only theoretically compute a maximum of $\frac{24576}{64} = 384$ parallel Argon2id threads.
-
-Combined with the computational time cost $t$, this results in an intentional cryptographic delay of $\approx 112$ milliseconds per attempt on consumer hardware. 
-While traditional tools fall victim to brute-force rates exceeding $2 \times 10^7$ H/s (Hashes per second), StegX restricts attackers to $\approx 9$ H/s per CPU thread. This mathematical barrier neutralizes dictionary and exhaustive search attacks entirely.
+StegX v2.0 implements a layered cryptographic architecture where each layer is mathematically independent. This page provides a complete formal analysis of every cryptographic primitive in the pipeline, with parameters taken directly from the source code.
 
 ---
 
-## 2. Key Expansion: HKDF Sub-Key Independence
+## 1. Multi-Factor Input Mixing
 
-Using the Master Key ($MK$) derived from Argon2id, StegX must orchestrate multiple cryptographic operations (Encryption, Authentication, and PRNG Seeding). Using the same key for different operations violates fundamental cryptographic principles.
+Before any key derivation occurs, StegX combines all authentication factors into a single deterministic byte stream using a tagged-length-value (TLV) framing protocol. This is implemented in `kdf.py → _mix_factors()`:
 
-StegX implements **HKDF** (HMAC-based Extract-and-Expand Key Derivation Function, RFC 5869) to cryptographically separate these roles.
+```
+mixed = frame(PWD0, password_bytes)
+      + frame(KFL0, keyfile_bytes or "")
+      + frame(YKR0, yubikey_response or "")
+```
 
-### Derivation Proof
-HKDF operates in two phases:
-1. **Extract:** $PRK = \text{HMAC-Hash}(Salt, MK)$
-2. **Expand:** Generates cryptographically independent sub-keys:
-   - $K_{enc} = \text{HMAC-Hash}(PRK, \text{info="encryption"} || \text{0x01})$
-   - $K_{mac} = \text{HMAC-Hash}(PRK, \text{info="authentication"} || \text{0x02})$
-   - $K_{prng} = \text{HMAC-Hash}(PRK, \text{info="prng-seed"} || \text{0x03})$
+Each frame is: `[4-byte tag][4-byte big-endian length][data]`. The maximum factor size is 16 MiB (`_MAX_FACTOR_LEN = 16 * 1024 * 1024`).
 
-This isolation guarantees that even if an attacker successfully forces an HMAC collision (compromising $K_{mac}$), the Encryption Key ($K_{enc}$) and PRNG Seed ($K_{prng}$) remain mathematically protected.
+If a v3 header salt is present, the mixed material undergoes an additional HMAC-SHA256 extraction step before entering Argon2id:
 
----
+$$\text{mixed}' = \text{HMAC-SHA256}(\text{header\_salt}, \text{mixed})$$
 
-## 3. AEAD Dual-Cipher Strategy: AES-GCM and ChaCha20-Poly1305
-
-To ensure the integrity and confidentiality of the payload container, StegX requires Authenticated Encryption with Associated Data (AEAD). 
-
-StegX adopts a dual-cipher strategy that dynamically selects the optimal cipher based on the host architecture's hardware acceleration profile:
-
-1. **AES-256-GCM (Galois/Counter Mode):** Selected exclusively when AES-NI (Advanced Encryption Standard New Instructions) hardware acceleration is detected. AES-NI provides instruction-level execution, defending against cache-timing attacks while operating at peak efficiency.
-2. **ChaCha20-Poly1305:** Selected on ARM processors or legacy hardware lacking AES-NI. ChaCha20 is an ARX (Add-Rotate-XOR) stream cipher that inherently prevents timing attacks without requiring hardware-specific silicon.
-
-### The Authentication Margin
-Both ciphers output a 128-bit (16-byte) Authentication Tag (MAC). During the extraction phase, StegX verifies this MAC before any decryption occurs. The probability of an attacker forging a valid container is bounded by $2^{-128}$, representing an absolute cryptographic lockout against chosen-ciphertext attacks (CCA).
+This pre-extraction ensures that even if two different images share the same password, their derived master keys are completely unrelated (due to different header salts).
 
 ---
 
-## 4. Non-Linear LSB and PRNG Shuffling
+## 2. Key Derivation: Argon2id
 
-Sequential LSB substitution leaves a continuous block of altered bits, creating a trivial structural signature for forensic algorithms.
+### 2.1 Algorithm Selection
 
-StegX utilizes a Cryptographically Secure Pseudo-Random Number Generator (CSPRNG), specifically a ChaCha20 keystream initialized by $K_{prng}$, to shuffle the embedding sequence.
+Argon2id is a hybrid variant of Argon2 that combines:
+- **Argon2d** (data-dependent memory access — resistant to GPU/ASIC attacks)
+- **Argon2i** (data-independent memory access — resistant to side-channel attacks)
 
-### Embedding Geometry
-Let the image capacity be $C$ pixels. The payload requires $L$ bits. The CSPRNG generates a random permutation sequence $P_1, P_2, \dots, P_C$. StegX walks this permutation array to embed bits, perfectly diffusing the payload across the entire geometric plane of the image. 
+The first pass uses data-independent addressing (safe against cache-timing), while subsequent passes use data-dependent addressing (safe against TMTO attacks).
 
-An adversary lacking $K_{prng}$ faces a search space of $\binom{C}{L}$ possible embedding paths. For an average HD image ($C \approx 2 \times 10^6$) and a 1KB payload ($L=8192$), the permutations are computationally infeasible to map, ensuring absolute spatial deniability.
+### 2.2 Hardcoded Parameters
+
+From `kdf.py`:
+
+| Parameter | Symbol | Value | Purpose |
+|-----------|--------|-------|---------|
+| Time cost | $t$ | 3 | Number of passes over memory |
+| Memory cost | $m$ | 65,536 KiB (64 MB) | Minimum RAM required per hash |
+| Parallelism | $p$ | 4 | Concurrent threads |
+| Output length | — | 32 bytes (256 bits) | Master key size |
+
+### 2.3 Time-Memory Trade-Off (TMTO) Analysis
+
+**GPU Attack Scenario:**
+
+An NVIDIA RTX 4090 has 24 GB of VRAM. Each Argon2id evaluation requires $m = 64$ MB of dedicated memory. The maximum number of parallel evaluations is:
+
+$$\text{threads}_{\max} = \left\lfloor \frac{24{,}576 \text{ MB}}{64 \text{ MB}} \right\rfloor = 384$$
+
+With $t = 3$ passes and the inherent serialization of memory-dependent operations, each evaluation takes approximately $\tau \approx 112$ ms on consumer hardware. The throughput of a single RTX 4090 is therefore bounded by:
+
+$$\text{H/s}_{\text{GPU}} \leq \frac{384}{\tau} \approx 3{,}429 \text{ H/s}$$
+
+**Comparison with legacy tools:**
+
+| Tool | KDF | Cracking Rate |
+|------|-----|--------------|
+| Steghide | MD5 (unsalted) | $> 2 \times 10^7$ H/s |
+| OpenStego | PBKDF2 (1,000 iter) | $> 5 \times 10^5$ H/s |
+| **StegX** | **Argon2id (64 MB, t=3)** | **≤ 3,429 H/s (GPU)** |
+| **StegX** | **Argon2id (64 MB, t=3)** | **≈ 9 H/s (single CPU)** |
+
+For a password with 40 bits of entropy ($\approx 10^{12}$ candidates), exhaustive search against StegX would take:
+
+$$T = \frac{10^{12}}{3{,}429} \approx 2.9 \times 10^8 \text{ seconds} \approx 9.2 \text{ years (single GPU)}$$
+
+### 2.4 Adaptive Calibration
+
+StegX provides `kdf.py → calibrate_argon2_for_target_ms()` which tests progressively larger memory costs (32 MB → 64 MB → 128 MB → 256 MB) and selects the first configuration that exceeds the target latency (default 500ms). This allows administrators to tune the TMTO bound to their specific hardware.
+
+---
+
+## 3. Key Expansion: HKDF Sub-Key Independence
+
+### 3.1 The Separation Principle
+
+Using the same key for encryption, authentication, and PRNG seeding violates the cryptographic separation principle. A vulnerability in one operation (e.g., a nonce reuse in GCM) could leak information about the key used in another.
+
+StegX derives independent sub-keys using **HKDF-Expand** (RFC 5869) with SHA-256:
+
+$$K_{\text{sub}} = \text{HKDF-Expand}(\text{MasterKey}, \text{info}, 32)$$
+
+### 3.2 Sub-Key Derivation Table
+
+From `kdf.py`, the following `info` labels are used:
+
+| Sub-Key | HKDF Info Label | Length | Purpose |
+|---------|----------------|--------|---------|
+| $K_{\text{aes}}$ | `stegx/v2/aes-256-gcm` | 32 B | AES-256-GCM encryption key |
+| $K_{\text{chacha}}$ | `stegx/v2/chacha20-poly1305` | 32 B | ChaCha20-Poly1305 key (dual-cipher only) |
+| $K_{\text{seed}}$ | `stegx/v2/pixel-shuffle-seed` | 32 B | PRNG seed for pixel permutation |
+| $K_{\text{sentinel}}$ | `stegx/v2/sentinel` | varies | Magic sentinel derivation |
+| $K_{\text{decoy}}$ | `stegx/v2/decoy-shuffle-seed` | 32 B | Decoy region PRNG seed |
+
+### 3.3 Independence Guarantee
+
+HKDF-Expand is a PRF (Pseudorandom Function) under the assumption that HMAC-SHA256 is a PRF. For two distinct `info` labels $I_1 \neq I_2$:
+
+$$\Pr[K_1 = K_2] = \Pr[\text{HMAC}(MK, I_1 \| \texttt{0x01}) = \text{HMAC}(MK, I_2 \| \texttt{0x01})] \leq 2^{-256}$$
+
+This guarantees cryptographic independence: compromising $K_{\text{aes}}$ reveals nothing about $K_{\text{seed}}$ or $K_{\text{sentinel}}$.
+
+---
+
+## 4. AEAD Encryption: Dual-Cipher Strategy
+
+### 4.1 Primary Cipher: AES-256-GCM
+
+AES-256-GCM (Galois/Counter Mode) is always used as the primary encryption layer. The key $K_{\text{aes}}$ is 256 bits and the nonce is 96 bits (12 bytes), generated via `os.urandom(12)`.
+
+GCM provides:
+- **Confidentiality** via CTR-mode AES encryption
+- **Authenticity** via GHASH polynomial evaluation over GF(2¹²⁸), producing a 128-bit authentication tag
+
+### 4.2 Secondary Cipher: ChaCha20-Poly1305
+
+When `--dual-cipher` is enabled, the AES-GCM ciphertext is further encrypted with ChaCha20-Poly1305 using an independent key $K_{\text{chacha}}$ and a fresh 96-bit nonce. This creates a nested AEAD construction:
+
+$$C_{\text{final}} = \text{ChaCha20-Poly1305}(K_{\text{chacha}}, N_2, \text{AES-GCM}(K_{\text{aes}}, N_1, P, \text{AAD}), \text{AAD})$$
+
+### 4.3 Associated Authenticated Data (AAD)
+
+Both ciphers bind the header as AAD. The AAD is computed by `header.py → Header.as_aad()`, which serializes the full header with `inner_ct_length` set to zero. This ensures that any modification to the header (KDF parameters, flags, salt, nonces) will cause authentication to fail, even if the ciphertext itself is untouched.
+
+### 4.4 Authentication Tag Forgery Bound
+
+Each AEAD layer produces a 128-bit tag. The probability of forging a valid tag without the key is:
+
+$$P_{\text{forge}} \leq 2^{-128} \approx 2.9 \times 10^{-39}$$
+
+With dual-cipher, an attacker must forge both tags independently:
+
+$$P_{\text{forge}}^{\text{dual}} \leq 2^{-256}$$
+
+---
+
+## 5. Non-Linear PRNG Pixel Shuffling
+
+### 5.1 Permutation Generation
+
+The PRNG seed $K_{\text{seed}}$ is converted to a 64-bit integer via `seed_int_from_subkey()`:
+
+```python
+def seed_int_from_subkey(subkey: bytes) -> int:
+    return int.from_bytes(subkey[:8], "big")
+```
+
+This integer seeds Python's Mersenne Twister PRNG (`random.Random(seed_int)`), which generates a Fisher-Yates shuffle of all embeddable pixel positions. The result is a pseudo-random permutation $\pi$ of the pixel coordinate space.
+
+### 5.2 Spatial Deniability
+
+Let $C$ be the total number of embeddable pixel positions (after cost-map filtering) and $L$ be the number of bits to embed. An adversary who does not know $K_{\text{seed}}$ must consider all possible orderings:
+
+$$|\text{search space}| = \frac{C!}{(C - L)!}$$
+
+For a typical 1920×1080 RGB image with 60% adaptive filtering ($C \approx 3.7 \times 10^6$) and a 10 KB payload ($L = 81{,}920$), this is astronomically large — far beyond any brute-force enumeration.
+
+### 5.3 Decoy Region Reordering
+
+When panic mode is active, the pixel positions are first split into two halves (decoy and real) using a cover-fingerprint-derived PRNG (see Architecture § Decoy Region Splitting). Each half is then independently shuffled using its own HKDF-derived seed, ensuring that the real and decoy PRNG sequences are cryptographically unrelated.
+
+---
+
+## 6. Secure Memory Management
+
+### 6.1 The Threat: Cold Boot and Swap Attacks
+
+Cryptographic keys stored in userspace memory can be recovered via:
+- **Cold boot attacks**: Freezing RAM modules and reading residual data after power-off
+- **Swap file leaks**: The OS paging key material to disk
+
+### 6.2 StegX Mitigations
+
+StegX implements `secure_memory.py → SecureBuffer`, which provides:
+
+1. **OS-Level Memory Locking:**
+   - Linux/macOS: `mlock()` via `libc.so.6` / `libc.dylib`
+   - Windows: `VirtualLock()` via `kernel32.dll`
+   
+   This prevents the OS from swapping the buffer to disk.
+
+2. **Deterministic Zeroization:**
+   After use, all key material is overwritten with zeros using `ctypes.memset()`:
+   ```python
+   ctypes.memset(
+       (ctypes.c_char * len(buf)).from_buffer(buf),
+       0, len(buf)
+   )
+   ```
+   This bypasses Python's garbage collector, which does not guarantee timely deallocation.
+
+3. **Automatic Cleanup:**
+   `SecureBuffer` implements `__enter__`/`__exit__` (context manager) and `__del__` (destructor), ensuring keys are zeroized even if an exception occurs.
+
+### 6.3 Key Lifecycle
+
+```
+Password entered
+    → _mix_factors() → mixed bytes (bytearray)
+    → Argon2id → master_key (SecureBuffer)
+        → HKDF → K_aes (SecureBuffer)
+        → HKDF → K_chacha (SecureBuffer, if dual-cipher)
+        → HKDF → K_seed (used, then discarded)
+    → Encryption/Decryption
+    → master_key.close()  → zeroize + munlock
+    → K_aes.close()       → zeroize + munlock
+    → K_chacha.close()    → zeroize + munlock
+```
+
+Every SecureBuffer is wrapped in a `try/finally` block in `crypto.py`, guaranteeing zeroization regardless of success or failure.
