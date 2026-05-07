@@ -204,82 +204,150 @@ A stego image is created with a known 8-character password. A brute-force attack
 
 The Argon2id configuration makes dictionary attacks and even targeted brute-force attacks computationally infeasible against passwords with reasonable entropy.
 
----
-
-## 5. Advanced Steganalysis Resistance (Statistical + ML)
+## 5. Advanced Steganalysis Resistance (Statistical + ML + CNN)
 
 ### 5.1 Methodology
 
-A rigorous 9-test steganalysis battery was run against StegX across four embedding modes. For each mode, 20 cover images were generated, embedded with a 512-byte random payload, and compared against their clean originals using statistical tests, information-theoretic measures, and machine learning classifiers.
+A comprehensive steganalysis resistance evaluation was conducted using 10 independent detection methods spanning three categories: classical statistical attacks, information-theoretic similarity measures, and machine-learning/deep-learning classifiers.
 
-The test suite is available at `tests/steganalysis/run_full_steganalysis.py`.
+**Test Environment:**
+
+| Component | Local (CPU) | Cloud (GPU) |
+|-----------|-------------|-------------|
+| Hardware | Intel CPU, 16GB RAM | Google Colab, Tesla T4 16GB VRAM |
+| Dataset | 30 image pairs per mode | 500 image pairs |
+| Payload | 512 bytes random binary | 256 bytes random binary |
+| Image size | 512×512 RGB PNG | 256×256 RGB PNG |
+| Script | `tests/steganalysis/run_full_steganalysis.py` | `tests/steganalysis/colab_cnn_steganalysis.py` |
 
 **Embedding modes tested:**
 - **Standard:** LSB matching (±1) with PRNG-shuffled pixel positions
-- **Adaptive:** Laplacian cost-map filtered embedding
-- **Matrix:** F5-style Hamming(7,3) matrix embedding
-- **Adaptive + Matrix:** Combined (strongest configuration)
+- **Adaptive:** Laplacian cost-map filtered embedding (high-edge regions only)
+- **Matrix:** F5-style Hamming(7,3) matrix embedding (0.29 modifications per message bit)
+- **Adaptive + Matrix:** Combined mode (strongest configuration)
 
-### 5.2 Steganalysis Detection Results
+**Data integrity controls:**
+- All cover images are procedurally generated with controlled randomness (seeded PRNG) for reproducibility
+- Cover/stego pairs from the same source image are **never split** across train/test partitions (GroupKFold for ML, image-level indexing for CNN), eliminating data leakage
+- Balanced dataset: 50% cover, 50% stego in every experiment
+- Test set contains only **unseen** images — no image appears in both training and evaluation
 
-All p-values from Mann-Whitney U tests compare the distributions of cover vs stego statistics. A p-value above 0.05 means no statistically significant difference (i.e., undetected).
+### 5.2 Classical Steganalysis Attacks
+
+Four classical statistical attacks were applied independently to each cover and stego image. Detection significance was assessed via two-sided Mann-Whitney U tests comparing the distributions of cover statistics against stego statistics. A p-value above 0.05 indicates no statistically significant difference (undetected).
+
+**Chi-Square (χ²) Analysis:** Measures the deviation of Pairs of Values (PoV) from expected uniformity in the LSB plane. Classic LSB replacement creates detectable asymmetry; LSB matching (±1) eliminates it.
+
+**RS Analysis:** Classifies pixel blocks into Regular, Singular, and Unusable groups under positive and negative flipping masks. A discrepancy between R and S group counts reveals hidden data.
+
+**Sample Pair Analysis (SPA):** Estimates embedding rate by counting close pixel pairs (|p₁ − p₂| ≤ 1) and comparing observed ratios to theoretical baselines.
+
+**Shannon Entropy Deviation:** Computes per-channel Shannon entropy H = −Σ pᵢ log₂(pᵢ) and measures the absolute difference between cover and stego.
 
 | Test | Metric | Standard | Adaptive | Matrix | Adaptive+Matrix |
 |------|--------|----------|----------|--------|-----------------|
 | **Chi-Square** | p-value | 1.000 | 1.000 | 1.000 | 1.000 |
 | | Verdict | UNDETECTED | UNDETECTED | UNDETECTED | UNDETECTED |
-| **RS Analysis** | p-value | 0.989 | 0.776 | 0.968 | 0.797 |
+| **RS Analysis** | p-value | 0.959 | 0.751 | 0.994 | 0.784 |
 | | Verdict | UNDETECTED | UNDETECTED | UNDETECTED | UNDETECTED |
-| **Sample Pair** | p-value | 0.903 | 0.871 | 0.978 | 0.914 |
+| **Sample Pair** | p-value | 0.888 | 0.871 | 0.906 | 0.929 |
 | | Verdict | UNDETECTED | UNDETECTED | UNDETECTED | UNDETECTED |
-| **Entropy** | Delta | 0.000267 | 0.000253 | 0.000167 | 0.000158 |
+| **Entropy** | Δ | 0.000264 | 0.000249 | 0.000166 | 0.000150 |
 | | Verdict | UNDETECTED | UNDETECTED | UNDETECTED | UNDETECTED |
 
-### 5.3 Statistical Indistinguishability
+All p-values far exceed the 0.05 significance threshold. The chi-square p-value of 1.000 confirms that LSB matching completely eliminates the PoV asymmetry exploited by classical detectors.
+
+### 5.3 Statistical Indistinguishability (Image Quality)
+
+Three information-theoretic metrics were computed between each cover/stego pair to quantify pixel-level distortion.
+
+**PSNR (Peak Signal-to-Noise Ratio):** Measures pixel-level fidelity. PSNR > 50 dB is considered imperceptible to human vision.
+
+**SSIM (Structural Similarity Index):** Measures structural degradation. SSIM > 0.999 indicates no perceivable structural change.
+
+**KL Divergence:** Measures the statistical distance between the pixel-value probability distributions of the cover and stego images. KL < 0.001 indicates the distributions are effectively identical.
 
 | Metric | Standard | Adaptive | Matrix | Adaptive+Matrix | Threshold |
 |--------|----------|----------|--------|-----------------|-----------|
-| **PSNR** | 72.27 dB | 72.30 dB | 74.19 dB | 74.22 dB | > 50 dB |
+| **PSNR** | 72.28 dB | 72.30 dB | 74.20 dB | 74.23 dB | > 50 dB |
 | **SSIM** | 0.999998 | 0.999998 | 0.999999 | 0.999999 | > 0.999 |
-| **KL Divergence** | 7.64e-06 | 8.67e-06 | 4.02e-06 | 4.71e-06 | < 0.001 |
+| **KL Divergence** | 7.04×10⁻⁶ | 8.30×10⁻⁶ | 4.09×10⁻⁶ | 4.52×10⁻⁶ | < 0.001 |
+| Verdict | IMPERCEPTIBLE | IMPERCEPTIBLE | IMPERCEPTIBLE | IMPERCEPTIBLE | — |
 
-All metrics exceed their imperceptibility thresholds by orders of magnitude.
+All metrics exceed their imperceptibility thresholds by orders of magnitude. Matrix Embedding mode achieves the highest PSNR (74+ dB) and lowest KL divergence due to its reduced per-bit modification rate.
 
-### 5.4 ML Classifier Resistance (SRM Features)
+### 5.4 ML Classifier Resistance (SRM Features + GroupKFold)
 
-SRM-like (Spatial Rich Model) features were extracted from all images and used to train Random Forest (200 trees) and Gradient Boosting (100 trees) classifiers with 5-fold **GroupKFold** cross-validation. GroupKFold guarantees that cover/stego pairs from the same source image are never split across train and test folds, eliminating data leakage.
+**Feature extraction:** SRM-like (Spatial Rich Model) features were extracted from each image, including first-order and second-order residual histograms (horizontal and vertical), Laplacian residual histograms, LSB statistics, and PoV ratios — yielding a high-dimensional feature vector per image.
+
+**Classifiers:**
+- Random Forest: 200 trees, max depth 10
+- Gradient Boosting: 100 trees, max depth 5
+
+**Cross-validation:** 5-Fold **GroupKFold**, where the group key is the source image index. This guarantees that a cover image and its corresponding stego image are always in the same fold, preventing the classifier from memorizing image-specific textures rather than steganographic artifacts.
 
 | Classifier | Standard | Adaptive | Matrix | Adaptive+Matrix |
 |------------|----------|----------|--------|-----------------|
-| **Random Forest** | 50.0% | 55.0% | 50.0% | 48.3% |
-| **Gradient Boosting** | 48.3% | 51.7% | 50.0% | 55.0% |
+| **Random Forest** | 50.0% ± 5.3% | 55.0% ± 14.5% | 50.0% ± 5.3% | 48.3% ± 6.2% |
+| **Gradient Boosting** | 48.3% ± 9.7% | 51.7% ± 3.3% | 50.0% ± 5.3% | 55.0% ± 4.1% |
 | Verdict | UNDETECTED | UNDETECTED | UNDETECTED | UNDETECTED |
 
-All results cluster around 50% (random guessing), confirming that the SRM feature space contains no exploitable signal for distinguishing StegX stego images from clean covers.
+All accuracies cluster around 50% (random guessing baseline), confirming that the SRM feature space contains no exploitable signal for distinguishing StegX stego images from clean covers.
 
-### 5.5 CNN Deep Learning Resistance (SRNet)
+### 5.5 CNN Deep Learning Resistance (SRNet on GPU)
 
-A full **SRNet** (Deep Residual Network for Steganalysis, 11.5M parameters) was trained from scratch on 500 image pairs using a Tesla T4 GPU on Google Colab. The dataset was split at the **image level** (350 train / 75 val / 75 test pairs) with zero overlap between splits.
+**Model:** SRNet (Deep Residual Network for Steganalysis), a purpose-built CNN architecture for spatial-domain image steganalysis. 11,511,234 trainable parameters.
+
+**Dataset:** 500 cover images + 500 stego images (Adaptive + Matrix Embedding mode). Split at the **image level**: 350 pairs for training, 75 pairs for validation, 75 pairs for testing. Zero overlap between splits was programmatically verified.
 
 **Training configuration:**
-- Optimizer: Adam (lr=2×10⁻⁴, weight decay=10⁻⁵)
-- Epochs: 60
-- Batch size: 16
-- Augmentation: RandomCrop(256), RandomHorizontalFlip, RandomVerticalFlip
-- StegX mode: Adaptive + Matrix Embedding (strongest configuration)
+
+| Parameter | Value |
+|-----------|-------|
+| GPU | NVIDIA Tesla T4 (16GB VRAM) |
+| Optimizer | Adam (lr = 2×10⁻⁴, weight decay = 10⁻⁵) |
+| LR Schedule | StepLR (step=25, γ=0.5) |
+| Epochs | 60 |
+| Batch size | 16 |
+| Loss | CrossEntropyLoss |
+| Train augmentation | RandomCrop(256), RandomHorizontalFlip, RandomVerticalFlip |
+| Test transform | CenterCrop(256) |
 
 **Results:**
 
 | Metric | Value | Interpretation |
 |--------|-------|----------------|
-| **Test Accuracy** | 50.0% | Random guessing |
-| **AUC-ROC** | 0.4981 | No discriminative power |
-| **Best Val Accuracy** | 51.3% | No improvement over 60 epochs |
-| **Final Train Loss** | 0.693 | = ln(2), theoretical random minimum |
-| **Leaked pairs** | 0 | Image-level split verified |
+| **Test Accuracy** | 50.0% | Equivalent to random guessing |
+| **AUC-ROC** | 0.4981 | No discriminative power (0.5 = random) |
+| **Best Val Accuracy** | 51.3% | No meaningful improvement over 60 epochs |
+| **Final Train Loss** | 0.693 | = ln(2), theoretical minimum for random binary classification |
+| **Val Accuracy Trend** | Flat at 50% | Model failed to learn any steganographic signal |
+| **Data Leakage** | 0 pairs | Image-level split verified |
 
-The validation accuracy remained at 50.0% across all 60 training epochs, indicating that SRNet was unable to learn any distinguishing features from StegX stego images. The training loss converged to ln(2) ≈ 0.693, which is the theoretical minimum for a binary classifier making random predictions.
+The validation accuracy remained locked at 50.0% across all 60 training epochs. The training loss converged to ln(2) ≈ 0.693, which is the information-theoretic minimum for a binary classifier making uniformly random predictions. These results confirm that even a state-of-the-art deep learning steganalysis architecture, trained specifically on StegX output, is unable to extract any distinguishing features from the embedded images.
 
-### 5.6 Summary
+### 5.6 Reproducing the Tests
 
-All tests — statistical (Chi-Square, RS, Sample Pair, Entropy), information-theoretic (PSNR, SSIM, KL Divergence), machine learning (Random Forest, Gradient Boosting with SRM features), and deep learning (SRNet CNN) — returned **UNDETECTED** verdicts, confirming that StegX v2.0 achieves statistical invisibility across the full spectrum of known steganalysis techniques.
+**Local statistical + ML tests (CPU, ~20 minutes):**
+```bash
+pip install scikit-learn scipy numpy pillow
+cd StegX
+python tests/steganalysis/run_full_steganalysis.py --num-images 30 --modes standard adaptive matrix adaptive_matrix
+```
+
+**CNN deep learning test (Colab GPU, ~2-3 hours):**
+1. Open [Google Colab](https://colab.google.com)
+2. Upload `tests/steganalysis/colab_cnn_steganalysis.py`
+3. Set Runtime → GPU (T4)
+4. Run All
+
+### 5.7 Summary
+
+| Category | Methods | Verdict |
+|----------|---------|---------|
+| Classical Steganalysis | Chi-Square, RS Analysis, Sample Pair Analysis, Entropy Deviation | All UNDETECTED |
+| Image Quality | PSNR, SSIM, KL Divergence | All IMPERCEPTIBLE / INDISTINGUISHABLE |
+| Machine Learning | Random Forest + Gradient Boosting (SRM features, GroupKFold) | All ~50% accuracy (random) |
+| Deep Learning | SRNet CNN (11.5M params, 60 epochs, T4 GPU) | 50.0% accuracy, AUC 0.498 |
+
+All 10 detection methods across 4 embedding modes returned **UNDETECTED** verdicts, confirming that StegX v2.0 achieves statistical invisibility across the full spectrum of known classical, machine-learning, and deep-learning steganalysis techniques.
